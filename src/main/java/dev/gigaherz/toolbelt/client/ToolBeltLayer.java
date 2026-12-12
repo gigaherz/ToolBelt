@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import dev.gigaherz.toolbelt.BeltFinder;
 import dev.gigaherz.toolbelt.ConfigData;
 import dev.gigaherz.toolbelt.ToolBelt;
+import dev.gigaherz.toolbelt.slot.BeltAttachment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
@@ -65,24 +66,17 @@ public class ToolBeltLayer<S extends HumanoidRenderState, M extends HumanoidMode
         if (getter != null && !getter.isHidden())
         {
             var stack = getter.getBelt();
+            var attachment = BeltAttachment.get(owner);
+            var cachedStacks = attachment.getCachedStacks(stack);
 
-            var cap = stack.get(DataComponents.CONTAINER);
-            if (cap != null)
-            {
+            //noinspection SizeReplaceableByIsEmpty for consistency with next line
+            ItemStack firstItem = cachedStacks.size() >= 1 ? cachedStacks.get(0) : ItemStack.EMPTY;
+            ItemStack secondItem = cachedStacks.size() >= 2 ? cachedStacks.get(1) : ItemStack.EMPTY;
+            ItemStack leftItem = rightHanded ? firstItem : secondItem;
+            ItemStack rightItem = rightHanded ? secondItem : firstItem;
 
-                ItemStack firstItem = cap.getSlots() >= 1 ? cap.getTemplateInSlot(0).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-                ItemStack secondItem = cap.getSlots() >= 2 ? cap.getTemplateInSlot(1).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
-                ItemStack leftItem = rightHanded ? firstItem : secondItem;
-                ItemStack rightItem = rightHanded ? secondItem : firstItem;
-
-                itemModelResolver.updateForTopItem(beltState.leftItem, leftItem, LEFTSIDE, owner.level(), owner, 0);
-                itemModelResolver.updateForTopItem(beltState.rightItem, rightItem, RIGHTSIDE, owner.level(), owner, 0);
-            }
-            else
-            {
-                itemModelResolver.updateForTopItem(beltState.leftItem, ItemStack.EMPTY, LEFTSIDE, owner.level(), owner, 0);
-                itemModelResolver.updateForTopItem(beltState.rightItem, ItemStack.EMPTY, RIGHTSIDE, owner.level(), owner, 0);
-            }
+            itemModelResolver.updateForTopItem(beltState.leftItem, leftItem, LEFTSIDE, owner.level(), owner, 0);
+            itemModelResolver.updateForTopItem(beltState.rightItem, rightItem, RIGHTSIDE, owner.level(), owner, 0);
 
             var dyeInfo = stack.get(DataComponents.DYED_COLOR);
             beltState.dyeColor = dyeInfo != null ? 0xFF000000 | dyeInfo.rgb() : -1;

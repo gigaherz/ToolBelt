@@ -8,6 +8,7 @@ import dev.gigaherz.toolbelt.belt.ToolBeltItem;
 import dev.gigaherz.toolbelt.client.radial.*;
 import dev.gigaherz.toolbelt.common.ItemContainerWrapper;
 import dev.gigaherz.toolbelt.network.SwapItems;
+import dev.gigaherz.toolbelt.slot.BeltAttachment;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -199,13 +200,13 @@ public class RadialMenuScreen extends Screen
         {
             if (needsRecheckStacks)
             {
-                var inv0 = stackEquipped.isEmpty() ? null : stackEquipped.get(DataComponents.CONTAINER);
-                var inventory = new ItemContainerWrapper(inv0, inventorySize, stackEquipped, getter);
+                var attachment = BeltAttachment.get(minecraft.player);
+                var stacks = attachment.getCachedStacks(stackEquipped);
 
                 cachedMenuItems.clear();
                 for (int i = 0; i < inventorySize; i++)
                 {
-                    ItemStack inSlot = i < inventory.getContainerSize() ? inventory.getItem(i) : ItemStack.EMPTY;
+                    ItemStack inSlot = i < stacks.size() ? stacks.get(i) : ItemStack.EMPTY;
                     ItemStackRadialMenuItem item = getMenuItemForStack(i, inSlot, inHand);
                     cachedMenuItems.add(item);
                 }

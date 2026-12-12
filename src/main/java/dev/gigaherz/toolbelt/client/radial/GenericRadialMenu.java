@@ -339,10 +339,6 @@ public class GenericRadialMenu
                 float hoverState = item.getHoverState(partialTick);
                 int color = ARGB.srgbLerp(hoverState, backgroundColor, backgroundColorHover);
 
-                var tx = x + Mth.cos((s+e)/2) * radiusOut;
-                var ty = y + Mth.sin((s+e)/2) * radiusOut;
-                graphics.text(this.minecraft.font, String.format("%f%s", hoverState, item.isHovered() ? "+H" : ""), (int)tx, (int)ty, (int)0xFFFFFFFF, true);
-
                 var radius = (radiusIn + radiusOut)/2;
                 float angle;
                 if (s > e) {

@@ -3,6 +3,7 @@ package dev.gigaherz.toolbelt.slot;
 import dev.gigaherz.toolbelt.ConfigData;
 import dev.gigaherz.toolbelt.ToolBelt;
 import dev.gigaherz.toolbelt.network.SyncBeltSlotContents;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -12,6 +13,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.gamerules.GameRules;
 import net.minecraft.world.level.storage.ValueInput;
@@ -35,10 +38,10 @@ import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 import net.neoforged.neoforge.transfer.item.ItemUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
+import org.jspecify.annotations.Nullable;
 
 import javax.annotation.Nonnull;
-import java.util.Collection;
-import java.util.Objects;
+import java.util.*;
 
 public class BeltAttachment implements ValueIOSerializable
 {
@@ -121,6 +124,9 @@ public class BeltAttachment implements ValueIOSerializable
                 get(event.getEntity()).onWornTick();
             else
                 get(event.getEntity()).dropContents();
+
+            // For the cachefunction
+            get(event.getEntity()).tick();
         }
 
         @SubscribeEvent
@@ -183,6 +189,53 @@ public class BeltAttachment implements ValueIOSerializable
             var newBelt = get(newPlayer);
             newBelt.setContents(stack);
         }
+    }
+
+    private static final int CACHE_TTL = 100;
+    private final IdentityHashMap<ItemContainerContents, BeltStacksCache> containerCaches = new IdentityHashMap<>();
+    private static final List<ItemStack> EMPTY = List.of();
+
+    private static class BeltStacksCache {
+        public int ttl;
+        public final List<ItemStack> cachedStacks = new ArrayList<>();
+        public BeltStacksCache(ItemContainerContents inventory)
+        {
+            for (int i = 0; i < inventory.getSlots(); i++)
+            {
+                var optionalTemplate = inventory.getTemplateInSlot(i);
+                var stack = optionalTemplate.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
+                cachedStacks.add(stack);
+            }
+        }
+    }
+
+    public List<ItemStack> getCachedStacks(ItemStack source)
+    {
+        var inventory = source.get(DataComponents.CONTAINER);
+        if (inventory == null)
+        {
+            return EMPTY;
+        }
+        else
+        {
+            var cache = containerCaches.computeIfAbsent(inventory, BeltStacksCache::new);
+            cache.ttl = CACHE_TTL;
+            return cache.cachedStacks;
+        }
+    }
+
+    public void tick()
+    {
+        List<ItemContainerContents> toRemove = new ArrayList<>();
+        for(var kvp : containerCaches.entrySet())
+        {
+            var ttl = --kvp.getValue().ttl;
+            if (ttl <= 0) {
+                toRemove.add(kvp.getKey());
+            }
+        }
+        for(var rem : toRemove)
+            containerCaches.remove(rem);
     }
 
     private void dropContents()

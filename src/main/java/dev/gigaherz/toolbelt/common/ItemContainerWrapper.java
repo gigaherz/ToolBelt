@@ -11,6 +11,7 @@ import net.minecraft.world.item.component.ItemContainerContents;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 public class ItemContainerWrapper implements Container
 {
@@ -19,13 +20,21 @@ public class ItemContainerWrapper implements Container
     private final BeltFinder.BeltGetter beltGetter;
     @Nullable
     private ItemContainerContents inv;
+    private final List<ItemStack> cachedStacks = new ArrayList<>();
 
-    public ItemContainerWrapper(@Nullable ItemContainerContents container, int actualSlots, ItemStack heldItem, BeltFinder.BeltGetter beltGetter)
+    public ItemContainerWrapper(@Nullable ItemContainerContents inventory, int actualSlots, ItemStack heldItem, BeltFinder.BeltGetter beltGetter)
     {
         this.heldItem = heldItem;
-        this.inv = container;
+        this.inv = inventory;
         this.actualSlots = actualSlots;
         this.beltGetter = beltGetter;
+
+        for (int i = 0; i < inventory.getSlots(); i++)
+        {
+            var optionalTemplate = inventory.getTemplateInSlot(i);
+            var stack = optionalTemplate.map(ItemStackTemplate::create).orElse(ItemStack.EMPTY);
+            cachedStacks.add(stack);
+        }
     }
 
     @Override
@@ -37,30 +46,20 @@ public class ItemContainerWrapper implements Container
     @Override
     public boolean isEmpty()
     {
-        if (inv == null) return true;
-        for (int i = 0; i < inv.getSlots(); i++)
-        {
-            if (inv.getTemplateInSlot(i).isPresent())
-                return false;
-        }
-        return true;
+        return cachedStacks.stream().allMatch(ItemStack::isEmpty);
     }
 
     @Override
     public ItemStack getItem(int slot)
     {
-        if (inv == null)
-            return ItemStack.EMPTY;
+        if (slot >= cachedStacks.size()) return ItemStack.EMPTY;
 
-        return slot < inv.getSlots() ? inv.getTemplateInSlot(slot).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+        return cachedStacks.get(slot);
     }
 
     @Override
     public ItemStack removeItem(int slot, int count)
     {
-        if (inv == null)
-            return ItemStack.EMPTY;
-
         var existing = getItem(slot);
 
         if (count >= existing.getCount())
@@ -93,30 +92,35 @@ public class ItemContainerWrapper implements Container
     @Override
     public void setItem(int slot, ItemStack newStack)
     {
-        List<ItemStack> newItems = null;
-        boolean didWork = false;
-        for (int i = 0; i < actualSlots; i++)
+        if (slot >= actualSlots) throw new IndexOutOfBoundsException("slot");
+        if (slot > cachedStacks.size() && !newStack.isEmpty())
         {
-            var stack = getItem(i);
-            if (i == slot)
-            {
-                if (newItems == null) newItems = new ArrayList<>(actualSlots);
-                newItems.add(newStack);
-                didWork = true;
-            }
-            else
-            {
-                if (newItems == null) newItems = new ArrayList<>(actualSlots);
-                newItems.add(stack);
-            }
+            while (cachedStacks.size() <= slot)
+                cachedStacks.add(ItemStack.EMPTY);
+            cachedStacks.set(slot, newStack);
         }
 
-        if (didWork)
-        {
-            inv = ItemContainerContents.fromItems(newItems);
-            heldItem.set(DataComponents.CONTAINER, inv);
-            beltGetter.setBelt(heldItem.copy());
+        int lastNonEmptySlot = -1;
+        for(int i=0;i<cachedStacks.size();i++) {
+            if (!cachedStacks.get(i).isEmpty())
+                lastNonEmptySlot = i;
         }
+        int filledSlots = lastNonEmptySlot+1;
+        if (filledSlots > 0)
+        {
+            List<Optional<ItemStackTemplate>> newItems = cachedStacks.stream().limit(filledSlots)
+                    .<Optional<ItemStackTemplate>>map(stack -> stack.isEmpty()
+                            ? Optional.empty()
+                            : Optional.of(ItemStackTemplate.fromNonEmptyStack(stack)))
+                    .toList();
+            var newInv = new ItemContainerContents(newItems);
+            heldItem.set(DataComponents.CONTAINER, newInv);
+        }
+        else
+        {
+            heldItem.remove(DataComponents.CONTAINER);
+        }
+        beltGetter.setBelt(heldItem.copy());
     }
 
     @Override
@@ -141,5 +145,6 @@ public class ItemContainerWrapper implements Container
     public void clearContent()
     {
         heldItem.remove(DataComponents.CONTAINER);
+        cachedStacks.clear();
     }
 }
