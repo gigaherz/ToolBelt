@@ -2,10 +2,12 @@ package dev.gigaherz.toolbelt.common;
 
 import dev.gigaherz.toolbelt.belt.ToolBeltItem;
 import dev.gigaherz.toolbelt.slot.BeltSlotMenu;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 
 public class Screens
@@ -16,11 +18,15 @@ public class Screens
         if (heldItem.getCount() > 0 && heldItem.getItem() instanceof ToolBeltItem)
         {
             player.openMenu(new SimpleMenuProvider(
-                    (i, playerInventory, playerEntity) -> new BeltContainer(i, playerInventory, slot, heldItem),
+                    (i, playerInventory, _) -> new BeltContainer(i, playerInventory, slot, heldItem),
                     heldItem.getHoverName()
-            ), (data) -> {
-                data.writeVarInt(slot);
-                ItemStack.OPTIONAL_STREAM_CODEC.encode(data, heldItem);
+            ) {
+                @Override
+                public void writeClientSideData(AbstractContainerMenu menu, RegistryFriendlyByteBuf buffer)
+                {
+                    buffer.writeVarInt(slot);
+                    ItemStack.OPTIONAL_STREAM_CODEC.encode(buffer, heldItem);
+                }
             });
         }
     }

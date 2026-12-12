@@ -60,7 +60,7 @@ public class BeltAttachment implements ValueIOSerializable
     // Capability support code
     //
 
-    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES = DeferredRegister.create(NeoForgeRegistries.ATTACHMENT_TYPES, ToolBelt.MODID);
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, ToolBelt.MODID);
 
     public static final DeferredHolder<AttachmentType<?>, AttachmentType<BeltAttachment>> BELT_ATTACHMENT = ATTACHMENT_TYPES.register("belt", () ->
             AttachmentType

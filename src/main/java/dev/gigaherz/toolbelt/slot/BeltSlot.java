@@ -20,9 +20,9 @@ public class BeltSlot extends Slot
     private static Container emptyInventory = new SimpleContainer(0);
     private final BeltAttachment slot;
 
-    public BeltSlot(BeltAttachment slot, int x, int y)
+    public BeltSlot(BeltAttachment slot, int x, int y, Section section)
     {
-        super(emptyInventory, 0, x, y);
+        super(emptyInventory, 0, x, y, section);
         this.slot = slot;
         setBackground(SLOT_BACKGROUND);
     }

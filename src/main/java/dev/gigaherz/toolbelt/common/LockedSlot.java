@@ -9,9 +9,9 @@ import java.util.Optional;
 
 class LockedSlot extends Slot
 {
-    public LockedSlot(Container container, int index, int xPosition, int yPosition)
+    public LockedSlot(Container container, int index, int xPosition, int yPosition, Section section)
     {
-        super(container, index, xPosition, yPosition);
+        super(container, index, xPosition, yPosition, section);
     }
 
     @Override

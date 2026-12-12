@@ -40,7 +40,7 @@ public class BeltSlotMenu extends AbstractCraftingMenu
         }
 
         this.addStandardInventorySlots(playerInventory, 8, 84);
-        this.addSlot(new Slot(playerInventory, 40, 77, 62)
+        this.addSlot(new Slot(playerInventory, 40, 77, 62, Slot.Section.EQUIPMENT)
         {
             @Override
             public void setByPlayer(ItemStack p_270969_, ItemStack p_299918_)
@@ -56,7 +56,7 @@ public class BeltSlotMenu extends AbstractCraftingMenu
             }
         });
 
-        this.addSlot(slotBelt = new BeltSlot(BeltAttachment.get(playerInventory.player), 77, 44));
+        this.addSlot(slotBelt = new BeltSlot(BeltAttachment.get(playerInventory.player), 77, 44, Slot.Section.EQUIPMENT));
 
         if (playerInventory.player.level().isClientSide())
         {

@@ -54,7 +54,7 @@ public class BeltContainer extends AbstractContainerMenu implements BeltFinder.B
             int xoff = ((9 - inventorySize) * SLOT_SIZE) / 2;
             for (int k = 0; k < inventorySize; ++k)
             {
-                this.addSlot(new Slot(wrapper, k, PLAYER_INV_LEFT + xoff + k * SLOT_SIZE, 20)
+                this.addSlot(new Slot(wrapper, k, PLAYER_INV_LEFT + xoff + k * SLOT_SIZE, 20, Slot.Section.CONTAINER)
                 {
 
                     @Override
@@ -79,8 +79,8 @@ public class BeltContainer extends AbstractContainerMenu implements BeltFinder.B
                 int x = PLAYER_INV_LEFT + column * SLOT_SIZE;
                 int y = row * SLOT_SIZE + PLAYER_INV_TOP;
                 this.addSlot(blockedSlot == index
-                                ? new LockedSlot(playerInventory, index, x, y)
-                                : new Slot(playerInventory, index, x, y)
+                                ? new LockedSlot(playerInventory, index, x, y, Slot.Section.INVENTORY)
+                                : new Slot(playerInventory, index, x, y, Slot.Section.INVENTORY)
                 );
             }
         }
@@ -89,8 +89,8 @@ public class BeltContainer extends AbstractContainerMenu implements BeltFinder.B
         {
             int x = PLAYER_INV_LEFT + column * SLOT_SIZE;
             this.addSlot(blockedSlot == column
-                            ? new LockedSlot(playerInventory, column, x, HOTBAR_TOP)
-                            : new Slot(playerInventory, column, x, HOTBAR_TOP)
+                            ? new LockedSlot(playerInventory, column, x, HOTBAR_TOP, Slot.Section.HOTBAR)
+                            : new Slot(playerInventory, column, x, HOTBAR_TOP, Slot.Section.HOTBAR)
             );
         }
     }

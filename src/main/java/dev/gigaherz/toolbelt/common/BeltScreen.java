@@ -2,8 +2,8 @@ package dev.gigaherz.toolbelt.common;
 
 import dev.gigaherz.toolbelt.ToolBelt;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Inventory;
@@ -22,23 +22,22 @@ public class BeltScreen extends AbstractContainerScreen<BeltContainer>
     }
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks)
+    public void extractRenderState(GuiGraphicsExtractor graphics)
     {
-        this.extractBackground(graphics, mouseX, mouseY, partialTicks);
-        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
-        this.extractTooltip(graphics, mouseX, mouseY);
+        this.extractBackground(graphics);
+        super.extractRenderState(graphics);
     }
 
     @Override
-    public void extractBackground(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks)
+    public void extractBackground(GuiGraphicsExtractor graphics)
     {
         int i = (this.width - this.imageWidth) / 2;
         int j = (this.height - this.imageHeight) / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight, 256,256);
+        graphics.blit(GuiPipeline.TEXTURED, GUI_TEXTURE, i, j, 0, 0, this.imageWidth, this.imageHeight, 256,256);
 
         int slots = this.getMenu().inventorySize;
         int width = slots * 18;
         int x = 7 + ((9 - slots) * 18) / 2;
-        graphics.blit(RenderPipelines.GUI_TEXTURED, GUI_TEXTURE, i + x, j + 19, 0, this.imageHeight, width, 18, 256,256);
+        graphics.blit(GuiPipeline.TEXTURED, GUI_TEXTURE, i + x, j + 19, 0, this.imageHeight, width, 18, 256,256);
     }
 }

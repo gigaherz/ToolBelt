@@ -26,7 +26,6 @@ import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.resources.model.sprite.Material;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
@@ -48,15 +47,13 @@ import net.minecraft.world.item.crafting.Ingredient;
 import net.minecraft.world.item.crafting.Recipe;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.ModList;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.Tags;
 import net.neoforged.neoforge.common.conditions.ICondition;
@@ -85,12 +82,12 @@ public class ToolBelt
     public static final String MODID = "toolbelt";
 
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MODID);
-    private static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(BuiltInRegistries.MENU, MODID);
-    private static final DeferredRegister<IngredientType<?>> INGREDIENT_TYPES = DeferredRegister.create(NeoForgeRegistries.INGREDIENT_TYPES, MODID);
-    private static final DeferredRegister<DataComponentType<?>> DATA_COMPONENT_TYPES = DeferredRegister.create(BuiltInRegistries.DATA_COMPONENT_TYPE, MODID);
+    private static final DeferredRegister<MenuType<?>> MENU_TYPES = DeferredRegister.create(Registries.MENU, MODID);
+    private static final DeferredRegister<IngredientType<?>> INGREDIENT_TYPES = DeferredRegister.create(NeoForgeRegistries.Keys.INGREDIENT_TYPES, MODID);
+    private static final DeferredRegister<DataComponentType<?>> DATA_COMPONENT_TYPES = DeferredRegister.create(Registries.DATA_COMPONENT_TYPE, MODID);
 
     private static final DeferredRegister<MapCodec<? extends ICondition>>
-            CONDITION_SERIALIZERS = DeferredRegister.create(NeoForgeRegistries.CONDITION_SERIALIZERS, ToolBelt.MODID);
+            CONDITION_SERIALIZERS = DeferredRegister.create(NeoForgeRegistries.Keys.CONDITION_CODECS, ToolBelt.MODID);
 
     public static final DeferredHolder<MapCodec<? extends ICondition>, MapCodec<Conditions.EnableNormalCrafting>>
             ENABLE_NORMAL = CONDITION_SERIALIZERS.register("enable_normal_crafting", () -> Conditions.EnableNormalCrafting.CODEC);
@@ -203,18 +200,6 @@ public class ToolBelt
         }
     }
 
-    @EventBusSubscriber(value= Dist.CLIENT, modid = MODID)
-    public static class ClientModBusEvents
-    {
-        @SubscribeEvent
-        public static void menuScreens(RegisterMenuScreensEvent event)
-        {
-            event.register(ToolBelt.BELT_MENU.get(), BeltScreen::new);
-            event.register(ToolBelt.BELT_SLOT_MENU.get(), BeltSlotScreen::new);
-        }
-    }
-
-
     public static final int[] XP_COSTS = {3, 5, 8, 12, 15, 20, 30};
 
     public static int getUpgradeXP(ItemStack stack)
@@ -262,11 +247,9 @@ public class ToolBelt
     {
         public static void gatherData(GatherDataEvent.Client event)
         {
-            DataGenerator gen = event.getGenerator();
-
-            gen.addProvider(true, new ModelsAndClientItems(gen.getPackOutput()));
-            gen.addProvider(true, new ItemTagGen(gen.getPackOutput(), event.getReloadableLookupProvider()));
-            gen.addProvider(true, new MyCuriosDataProvider(gen, event.getReloadableLookupProvider()));
+            event.addProvider(ModelsAndClientItems::new);
+            event.addProvider(ItemTagGen::new);
+            event.addProvider(MyCuriosDataProvider::new);
         }
 
         public static void gatherRegistryData(GatherDataRegistryEntriesEvent event)
@@ -279,7 +262,7 @@ public class ToolBelt
         {
             public ModelsAndClientItems(PackOutput output)
             {
-                super(output, MODID);
+                super(output);
             }
 
             @Override
@@ -304,7 +287,7 @@ public class ToolBelt
         {
             public ItemTagGen(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> lookupProvider)
             {
-                super(packOutput, Registries.ITEM, lookupProvider, MODID);
+                super(packOutput, Registries.ITEM, lookupProvider);
             }
 
             @Override
@@ -338,8 +321,8 @@ public class ToolBelt
 
                 SewingRecipeBuilder.begin(items, RecipeCategory.TOOLS, ToolBelt.BELT.get())
                         .withTool(SewingKitMod.WOOD_OR_HIGHER_NEEDLE)
-                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP), 2)
-                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET), 3)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP.get()), 2)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET.get()), 3)
                         .addMaterial(Ingredient.of(Items.IRON_INGOT), 1)
                         .addMaterial(Ingredient.of(Items.STRING), 2)
                         .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
@@ -423,9 +406,9 @@ public class ToolBelt
 
         private static class MyCuriosDataProvider extends CuriosDataProvider
         {
-            public MyCuriosDataProvider(DataGenerator gen, CompletableFuture<HolderLookup.Provider> lookupProvider)
+            public MyCuriosDataProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider)
             {
-                super(ToolBelt.MODID, gen.getPackOutput(), lookupProvider);
+                super(output, lookupProvider);
             }
 
             @Override

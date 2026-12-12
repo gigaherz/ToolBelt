@@ -3,15 +3,14 @@ package dev.gigaherz.toolbelt.client.radial;
 import com.google.common.collect.Lists;
 import com.mojang.blaze3d.platform.Window;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.gigaherz.toolbelt.ConfigData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.GuiPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.ARGB;
@@ -203,8 +202,12 @@ public class GenericRadialMenu
         }
     }
 
-    public void extractRenderState(GuiGraphicsExtractor graphics, float partialTicks, int mouseX, int mouseY)
+    public void extractRenderState(GuiGraphicsExtractor graphics)
     {
+        var partialTicks = graphics.deltaTracker().getRealtimeDeltaTicks();
+        var mouseX = graphics.mouseX();
+        var mouseY = graphics.mouseY();
+
         updateAnimationState(partialTicks);
 
         if (isClosed())
@@ -507,12 +510,12 @@ public class GenericRadialMenu
     private void submitPieArc(GuiGraphicsExtractor graphics, float x, float y, float radiusIn, float radiusOut, float startAngle, float endAngle, int color)
     {
         graphics.submitGuiElementRenderState(new BlitPieArc(
-                RenderPipelines.GUI, TextureSetup.noTexture(), graphics.pose(), x, y, radiusIn, radiusOut, startAngle, endAngle, color, null
+                GuiPipeline.DEFAULT, TextureSetup.noTexture(), graphics.pose(), x, y, radiusIn, radiusOut, startAngle, endAngle, color, null
         ));
     }
 
     public record BlitPieArc(
-            RenderPipeline pipeline,
+            GuiPipeline pipeline,
             TextureSetup textureSetup,
             Matrix3x2f pose,
             float x,
@@ -527,7 +530,7 @@ public class GenericRadialMenu
     ) implements GuiElementRenderState
     {
         public BlitPieArc(
-                RenderPipeline pipeline,
+                GuiPipeline pipeline,
                 TextureSetup textureSetup,
                 Matrix3x2f pose,
                 float x,

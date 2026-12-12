@@ -86,7 +86,7 @@ public class SewingUpgradeRecipe extends SewingRecipe
             {
                 upgradedBelt.applyComponents(inputTag);
             }
-            ToolBeltItem.setBeltSize(upgradedBelt, Mth.clamp(size,2,9));
+            ToolBeltItem.setBeltSize(upgradedBelt, Math.clamp(size,2,9));
         }
         return upgradedBelt;
     }

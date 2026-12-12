@@ -2,19 +2,24 @@ package dev.gigaherz.toolbelt.client;
 
 import com.google.common.reflect.TypeToken;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.mojang.serialization.MapCodec;
 import dev.gigaherz.toolbelt.BeltFinder;
 import dev.gigaherz.toolbelt.ConfigData;
 import dev.gigaherz.toolbelt.ToolBelt;
+import dev.gigaherz.toolbelt.common.BeltScreen;
 import dev.gigaherz.toolbelt.network.OpenBeltSlotInventory;
+import dev.gigaherz.toolbelt.slot.BeltSlotScreen;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Options;
+import net.minecraft.client.core.registries.ClientRegistries;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.client.renderer.entity.*;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
+import net.minecraft.client.renderer.item.properties.conditional.ConditionalItemModelProperty;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EntityTypes;
@@ -31,8 +36,10 @@ import net.neoforged.neoforge.client.event.*;
 import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
+import net.neoforged.neoforge.client.registries.DependentDeferredRegister;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.registries.DeferredRegister;
 import org.jetbrains.annotations.Nullable;
 import org.lwjgl.sdl.SDLMouse;
 
@@ -41,10 +48,22 @@ import java.util.function.Function;
 @Mod(value=ToolBelt.MODID, dist =Dist.CLIENT)
 public class ToolBeltClient
 {
+    private static final DependentDeferredRegister.MenuScreen SCREENS = DependentDeferredRegister.createMenuScreens(ToolBelt.MODID);
+    private static final DeferredRegister<MapCodec<? extends ConditionalItemModelProperty>>
+            CONDITIONAL_ITEM_MODEL_PROPERTY_TYPES = DeferredRegister.create(ClientRegistries.CONDITIONAL_ITEM_MODEL_PROPERTY_TYPE, ToolBelt.MODID);
+
+    static {
+        SCREENS.registerScreen(ToolBelt.BELT_MENU, BeltScreen::new);
+        SCREENS.registerScreen(ToolBelt.BELT_SLOT_MENU, BeltSlotScreen::new);
+        CONDITIONAL_ITEM_MODEL_PROPERTY_TYPES.register("has_custom_color", () -> HasCustomColor.CODEC);
+    }
+
     public ToolBeltClient(ModContainer container, IEventBus modEventBus)
     {
+        SCREENS.register(modEventBus);
+        CONDITIONAL_ITEM_MODEL_PROPERTY_TYPES.register(modEventBus);
+
         modEventBus.addListener(this::initKeybinds);
-        modEventBus.addListener(this::registerModelProperties);
         modEventBus.addListener(this::registerLayer);
         modEventBus.addListener(this::addLayers);
         modEventBus.addListener(this::renderStateModifiers);
@@ -53,12 +72,6 @@ public class ToolBeltClient
         NeoForge.EVENT_BUS.addListener(this::updateInputEvent);
 
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
-
-    }
-
-    public void registerModelProperties(RegisterConditionalItemModelPropertyEvent event)
-    {
-        event.register(ToolBelt.location("has_custom_color"), HasCustomColor.CODEC);
     }
 
     public void initKeybinds(RegisterKeyMappingsEvent event)

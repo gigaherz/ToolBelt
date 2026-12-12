@@ -20,8 +20,8 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
-import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
-import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
+import net.neoforged.neoforge.client.event.RenderHudLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaHudLayers;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.UnknownNullability;
@@ -36,9 +36,9 @@ public class RadialMenuScreen extends Screen
     {
 
         @SubscribeEvent
-        public static void overlayEvent(RenderGuiLayerEvent.Pre event)
+        public static void overlayEvent(RenderHudLayerEvent.Pre event)
         {
-            if (!event.getName().equals(VanillaGuiLayers.CROSSHAIR))
+            if (!event.getName().equals(VanillaHudLayers.CROSSHAIR))
                 return;
 
             if (Minecraft.getInstance().gui.screen() instanceof RadialMenuScreen)
@@ -188,11 +188,11 @@ public class RadialMenuScreen extends Screen
 
 
     @Override
-    public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks)
+    public void extractRenderState(GuiGraphicsExtractor graphics)
     {
         var poseStack = graphics.pose();
         poseStack.pushMatrix();
-        super.extractRenderState(graphics, mouseX, mouseY, partialTicks);
+        super.extractRenderState(graphics);
         poseStack.popMatrix();
 
         ItemStack inHand = minecraft.player.getMainHandItem();
@@ -237,7 +237,7 @@ public class RadialMenuScreen extends Screen
             checkCycleKeybinds();
         }
 
-        menu.extractRenderState(graphics, partialTicks, mouseX, mouseY);
+        menu.extractRenderState(graphics);
     }
 
     private @NotNull ItemStackRadialMenuItem getMenuItemForStack(int i, ItemStack inSlot, ItemStack inHand)
