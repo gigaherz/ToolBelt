@@ -1,7 +1,5 @@
 package dev.gigaherz.toolbelt.slot;
 
-import com.mojang.blaze3d.pipeline.RenderPipeline;
-import com.mojang.blaze3d.systems.RenderSystem;
 import dev.gigaherz.toolbelt.ToolBelt;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenPosition;

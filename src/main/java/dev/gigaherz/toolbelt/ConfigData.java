@@ -6,15 +6,12 @@ import com.mojang.logging.LogUtils;
 import dev.gigaherz.toolbelt.belt.ToolBeltItem;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.ItemTags;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.item.BundleItem;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import net.neoforged.neoforge.common.Tags;
 import org.apache.commons.lang3.tuple.Pair;
 import org.slf4j.Logger;
 
@@ -27,14 +24,14 @@ public class ConfigData
 {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    public static final ServerConfig SERVER;
-    public static final ModConfigSpec SERVER_SPEC;
+    public static final ServerConfig SYNCED;
+    public static final ModConfigSpec SYNCED_SPEC;
 
     static
     {
         final Pair<ServerConfig, ModConfigSpec> specPair = new ModConfigSpec.Builder().configure(ServerConfig::new);
-        SERVER_SPEC = specPair.getRight();
-        SERVER = specPair.getLeft();
+        SYNCED_SPEC = specPair.getRight();
+        SYNCED = specPair.getLeft();
     }
 
     public static final ClientConfig CLIENT;
@@ -47,14 +44,14 @@ public class ConfigData
         CLIENT = specPair.getLeft();
     }
 
-    public static final CommonConfig COMMON;
-    public static final ModConfigSpec COMMON_SPEC;
+    public static final CommonConfig LOCAL;
+    public static final ModConfigSpec LOCAL_SPEC;
 
     static
     {
         final Pair<CommonConfig, ModConfigSpec> specPair = new ModConfigSpec.Builder().configure(CommonConfig::new);
-        COMMON_SPEC = specPair.getRight();
-        COMMON = specPair.getLeft();
+        LOCAL_SPEC = specPair.getRight();
+        LOCAL = specPair.getLeft();
     }
 
     private static Set<ItemStack> blackList = Sets.newHashSet();
@@ -212,28 +209,28 @@ public class ConfigData
         minecraftHasNoCircles = CLIENT.minecraftHasNoCircles.get();
     }
 
-    public static void refreshCommon()
+    public static void refreshLocal()
     {
-        enableSewingKitSupport = COMMON.enableSewingKitSupport.get();
+        enableSewingKitSupport = LOCAL.enableSewingKitSupport.get();
 
-        anvilUpgrading = COMMON.anvilUpgrading.get();
+        anvilUpgrading = LOCAL.anvilUpgrading.get();
         enableAnvilUpgrading = anvilUpgrading == ThreeWayChoice.ON ||
                 (anvilUpgrading == ThreeWayChoice.AUTO && !sewingKitPresent());
 
-        gridCrafting = COMMON.gridCrafting.get();
+        gridCrafting = LOCAL.gridCrafting.get();
         enableNormalCrafting = gridCrafting == ThreeWayChoice.ON ||
                 (gridCrafting == ThreeWayChoice.AUTO && !sewingKitPresent());
 
-        customBeltSlotMode = COMMON.customBeltSlotMode.get();
+        customBeltSlotMode = LOCAL.customBeltSlotMode.get();
         customBeltSlotEnabled = customBeltSlotMode == ThreeWayChoice.ON ||
                 (customBeltSlotMode == ThreeWayChoice.AUTO && !curiosPresent());
     }
 
-    public static void refreshServer()
+    public static void refreshSynced()
     {
-        blackList = SERVER.blacklist.get().stream().map(ConfigData::parseItemStack).collect(Collectors.toSet());
-        whiteList = SERVER.whitelist.get().stream().map(ConfigData::parseItemStack).collect(Collectors.toSet());
-        allowAllNonStackableItems = SERVER.allowAllNonStackableItems.getAsBoolean();
+        blackList = SYNCED.blacklist.get().stream().map(ConfigData::parseItemStack).collect(Collectors.toSet());
+        whiteList = SYNCED.whitelist.get().stream().map(ConfigData::parseItemStack).collect(Collectors.toSet());
+        allowAllNonStackableItems = SYNCED.allowAllNonStackableItems.getAsBoolean();
     }
 
     private static ItemStack parseItemStack(String itemString)

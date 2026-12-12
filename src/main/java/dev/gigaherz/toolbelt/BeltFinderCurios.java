@@ -3,12 +3,10 @@ package dev.gigaherz.toolbelt;
 import dev.gigaherz.toolbelt.belt.ToolBeltItem;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
-import org.jetbrains.annotations.UnknownNullability;
 import top.theillusivec4.curios.api.CuriosCapability;
 import top.theillusivec4.curios.api.type.inventory.ICurioStacksHandler;
 import top.theillusivec4.curios.api.type.inventory.IDynamicStackHandler;
 
-import javax.annotation.Nonnull;
 import java.util.Optional;
 import java.util.function.IntFunction;
 

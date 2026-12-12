@@ -1,9 +1,9 @@
 package dev.gigaherz.toolbelt.client.radial;
 
 import com.google.common.collect.Lists;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.platform.Window;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import dev.gigaherz.toolbelt.ConfigData;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -18,9 +18,13 @@ import net.minecraft.util.ARGB;
 import net.minecraft.util.Mth;
 import org.apache.logging.log4j.util.TriConsumer;
 import org.joml.Matrix3x2f;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
+import org.lwjgl.sdl.SDLVideo;
+import org.lwjgl.system.MemoryStack;
 
 import javax.annotation.Nullable;
+import java.nio.FloatBuffer;
+import java.nio.IntBuffer;
 import java.util.Collection;
 import java.util.List;
 
@@ -335,6 +339,10 @@ public class GenericRadialMenu
                 float hoverState = item.getHoverState(partialTick);
                 int color = ARGB.srgbLerp(hoverState, backgroundColor, backgroundColorHover);
 
+                var tx = x + Mth.cos((s+e)/2) * radiusOut;
+                var ty = y + Mth.sin((s+e)/2) * radiusOut;
+                graphics.text(this.minecraft.font, String.format("%f%s", hoverState, item.isHovered() ? "+H" : ""), (int)tx, (int)ty, (int)0xFFFFFFFF, true);
+
                 var radius = (radiusIn + radiusOut)/2;
                 float angle;
                 if (s > e) {
@@ -405,7 +413,7 @@ public class GenericRadialMenu
     {
         Screen owner = host.getScreen();
         Window mainWindow = minecraft.getWindow();
-        GLFW.glfwSetCursorPos(mainWindow.handle(), (int) (x * mainWindow.getScreenWidth() / owner.width), (int) (y * mainWindow.getScreenHeight() / owner.height));
+        SDLMouse.SDL_WarpMouseInWindow(mainWindow.handle(), (int) (x * mainWindow.getScreenWidth() / owner.width), (int) (y * mainWindow.getScreenHeight() / owner.height));
     }
 
     private static final double TWO_PI = 2.0 * Math.PI;
@@ -458,12 +466,25 @@ public class GenericRadialMenu
             int windowWidth = mainWindow.getScreenWidth();
             int windowHeight = mainWindow.getScreenHeight();
 
-            double[] xPos = new double[1];
-            double[] yPos = new double[1];
-            GLFW.glfwGetCursorPos(mainWindow.handle(), xPos, yPos);
+            double xpos, ypos;
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                FloatBuffer xm = stack.mallocFloat(1);
+                FloatBuffer ym = stack.mallocFloat(1);
+                IntBuffer windowX = stack.mallocInt(1);
+                IntBuffer windowY = stack.mallocInt(1);
+                SDLMouse.SDL_GetGlobalMouseState(xm, ym);
+                if (SDLVideo.SDL_GetWindowPosition(this.minecraft.getWindow().handle(), windowX, windowY)) {
+                    xpos = xm.get(0) - windowX.get(0);
+                    ypos = ym.get(0) - windowY.get(0);
+                } else {
+                    SDLMouse.SDL_GetMouseState(xm, ym);
+                    xpos = xm.get(0);
+                    ypos = ym.get(0);
+                }
+            }
 
-            double scaledX = xPos[0] - (windowWidth / 2.0f);
-            double scaledY = yPos[0] - (windowHeight / 2.0f);
+            double scaledX = xpos - (windowWidth / 2.0f);
+            double scaledY = ypos - (windowHeight / 2.0f);
 
             double distance = Math.sqrt(scaledX * scaledX + scaledY * scaledY);
             double radius = radiusOut * (windowWidth / (float) owner.width) * 0.975;
@@ -473,7 +494,7 @@ public class GenericRadialMenu
                 double fixedX = scaledX * radius / distance;
                 double fixedY = scaledY * radius / distance;
 
-                GLFW.glfwSetCursorPos(mainWindow.handle(), (int) (windowWidth / 2 + fixedX), (int) (windowHeight / 2 + fixedY));
+                SDLMouse.SDL_WarpMouseInWindow(mainWindow.handle(), (int) (windowWidth / 2.0 + fixedX), (int) (windowHeight / 2.0 + fixedY));
             }
         }
     }

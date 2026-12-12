@@ -34,7 +34,7 @@ import net.neoforged.neoforge.client.network.ClientPacketDistributor;
 import net.neoforged.neoforge.client.renderstate.RegisterRenderStateModifiersEvent;
 import net.neoforged.neoforge.common.NeoForge;
 import org.jetbrains.annotations.Nullable;
-import org.lwjgl.glfw.GLFW;
+import org.lwjgl.sdl.SDLMouse;
 
 import java.util.function.Function;
 
@@ -67,7 +67,7 @@ public class ToolBeltClient
         event.registerCategory(category);
 
         event.register(ToolBeltClient.OPEN_TOOL_MENU_KEYBIND =
-                new KeyMapping("key.toolbelt.open", GLFW.GLFW_KEY_R, category));
+                new KeyMapping("key.toolbelt.open", InputConstants.KEY_R, category));
 
         event.register(ToolBeltClient.CYCLE_TOOL_MENU_LEFT_KEYBIND =
                 new KeyMapping("key.toolbelt.cycle.left", InputConstants.UNKNOWN.getValue(), category));
@@ -76,7 +76,7 @@ public class ToolBeltClient
                 new KeyMapping("key.toolbelt.cycle.right", InputConstants.UNKNOWN.getValue(), category));
 
         event.register(ToolBeltClient.OPEN_BELT_SLOT_KEYBIND =
-                new KeyMapping("key.toolbelt.slot", GLFW.GLFW_KEY_V, category));
+                new KeyMapping("key.toolbelt.slot", InputConstants.KEY_V, category));
     }
 
     public void registerLayer(EntityRenderersEvent.RegisterLayerDefinitions event)
@@ -235,6 +235,11 @@ public class ToolBeltClient
         }
     }
 
+    public static boolean isMouseButtonDown(int button) {
+        int buttonState = SDLMouse.SDL_GetMouseState(null, null);
+        return ((buttonState >> button) & 1) != 0;
+    }
+
     public static boolean isKeyDown0(KeyMapping keybind)
     {
         if (keybind.isUnbound())
@@ -242,10 +247,8 @@ public class ToolBeltClient
 
         return switch (keybind.getKey().getType())
         {
-            case KEYSYM ->
-                    InputConstants.isKeyDown(Minecraft.getInstance().getWindow(), keybind.getKey().getValue());
-            case MOUSE ->
-                    GLFW.glfwGetMouseButton(Minecraft.getInstance().getWindow().handle(), keybind.getKey().getValue()) == GLFW.GLFW_PRESS;
+            case KEYBOARD -> InputConstants.isKeyDown(keybind.getKey().getValue());
+            case MOUSE -> isMouseButtonDown(keybind.getKey().getValue());
             default -> keybind.isDown();
         };
     }

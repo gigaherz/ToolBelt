@@ -6,10 +6,10 @@ import dev.gigaherz.toolbelt.network.SyncBeltSlotContents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.item.ItemEntity;
-import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantments;
@@ -153,7 +153,7 @@ public class BeltAttachment implements ValueIOSerializable
                             {
                                 printDebugLog("Entity is player, and keepInventory is not set. Spilling...");
                                 Collection<ItemEntity> old = entity.captureDrops(event.getDrops());
-                                player.drop(stack, true, false);
+                                player.drop(stack, true, Prediction.SERVER_ONLY);
                                 entity.captureDrops(old);
                                 attachment.setContents(ItemStack.EMPTY);
                             }
@@ -192,7 +192,7 @@ public class BeltAttachment implements ValueIOSerializable
         {
             printDebugLog("Entity {}({}) has item in the belt slot, but the belt is disabled. Dropping to the ground.", owner.getScoreboardName(), owner.getUUID());
             if (owner instanceof Player player)
-                player.getInventory().placeItemBackInInventory(stack, true);
+                player.getInventory().placeItemBackInInventory(stack, Prediction.SERVER_ONLY);
             else if (owner.level() instanceof ServerLevel level)
                 owner.spawnAtLocation(level, stack, 0.1f);
             setContents(ItemStack.EMPTY);

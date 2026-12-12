@@ -5,6 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.minecraft.world.item.component.ItemContainerContents;
 
 import javax.annotation.Nullable;
@@ -16,6 +17,7 @@ public class ItemContainerWrapper implements Container
     private final ItemStack heldItem;
     private final int actualSlots;
     private final BeltFinder.BeltGetter beltGetter;
+    @Nullable
     private ItemContainerContents inv;
 
     public ItemContainerWrapper(@Nullable ItemContainerContents container, int actualSlots, ItemStack heldItem, BeltFinder.BeltGetter beltGetter)
@@ -38,7 +40,7 @@ public class ItemContainerWrapper implements Container
         if (inv == null) return true;
         for (int i = 0; i < inv.getSlots(); i++)
         {
-            if (!inv.getStackInSlot(i).isEmpty())
+            if (inv.getTemplateInSlot(i).isPresent())
                 return false;
         }
         return true;
@@ -50,7 +52,7 @@ public class ItemContainerWrapper implements Container
         if (inv == null)
             return ItemStack.EMPTY;
 
-        return slot < inv.getSlots() ? inv.getStackInSlot(slot) : ItemStack.EMPTY;
+        return slot < inv.getSlots() ? inv.getTemplateInSlot(slot).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
     }
 
     @Override

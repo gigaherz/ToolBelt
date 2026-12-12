@@ -8,6 +8,7 @@
       "type": "toolbelt:enable_sewing_crafting"
     }
   ],
+  "parent": "minecraft:recipes/root",
   "criteria": {
     "has_leather": {
       "conditions": {
@@ -21,7 +22,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "toolbelt:pouch_via_sewing"
+        "recipes": "toolbelt:pouch_via_sewing"
       },
       "trigger": "minecraft:recipe_unlocked"
     }
@@ -36,6 +37,5 @@
     "recipes": [
       "toolbelt:pouch_via_sewing"
     ]
-  },
-  "sends_telemetry_event": true
+  }
 }

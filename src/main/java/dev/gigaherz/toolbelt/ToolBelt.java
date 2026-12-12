@@ -15,6 +15,7 @@ import dev.gigaherz.toolbelt.network.*;
 import dev.gigaherz.toolbelt.slot.BeltAttachment;
 import dev.gigaherz.toolbelt.slot.BeltSlotMenu;
 import dev.gigaherz.toolbelt.slot.BeltSlotScreen;
+import net.minecraft.advancements.Advancement;
 import net.minecraft.client.color.item.Dye;
 import net.minecraft.client.data.models.BlockModelGenerators;
 import net.minecraft.client.data.models.ItemModelGenerators;
@@ -23,24 +24,28 @@ import net.minecraft.client.data.models.model.ItemModelUtils;
 import net.minecraft.client.data.models.model.ModelLocationUtils;
 import net.minecraft.client.data.models.model.ModelTemplates;
 import net.minecraft.client.resources.model.sprite.Material;
-import net.minecraft.core.*;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.DataGenerator;
 import net.minecraft.data.PackOutput;
+import net.minecraft.data.recipes.CustomCraftingRecipeBuilder;
 import net.minecraft.data.recipes.RecipeCategory;
-import net.minecraft.data.recipes.RecipeOutput;
 import net.minecraft.data.recipes.RecipeProvider;
-import net.minecraft.data.recipes.packs.VanillaRecipeProvider;
 import net.minecraft.data.tags.TagsProvider;
+import net.minecraft.data.worldgen.BootstrapContext;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.flag.FeatureFlags;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.DyeRecipe;
 import net.minecraft.world.item.crafting.Ingredient;
+import net.minecraft.world.item.crafting.Recipe;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -59,6 +64,7 @@ import net.neoforged.neoforge.common.conditions.ModLoadedCondition;
 import net.neoforged.neoforge.common.crafting.IngredientType;
 import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
 import net.neoforged.neoforge.data.event.GatherDataEvent;
+import net.neoforged.neoforge.data.event.GatherDataRegistryEntriesEvent;
 import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.BuildCreativeModeTabContentsEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
@@ -120,15 +126,16 @@ public class ToolBelt
         modEventBus.addListener(this::modConfigLoad);
         modEventBus.addListener(this::modConfigReload);
         modEventBus.addListener(this::gatherData);
+        modEventBus.addListener(this::gatherRegistryData);
         modEventBus.addListener(this::addItemsToTabs);
         modEventBus.addListener(this::registerPackets);
         modEventBus.addListener(ToolBeltItem::register);
 
         NeoForge.EVENT_BUS.addListener(this::anvilChange);
 
-        container.registerConfig(ModConfig.Type.SERVER, ConfigData.SERVER_SPEC);
+        container.registerConfig(ModConfig.Type.SYNCED, ConfigData.SYNCED_SPEC);
         container.registerConfig(ModConfig.Type.CLIENT, ConfigData.CLIENT_SPEC);
-        container.registerConfig(ModConfig.Type.COMMON, ConfigData.COMMON_SPEC);
+        container.registerConfig(ModConfig.Type.LOCAL, ConfigData.LOCAL_SPEC);
 
         if (ModList.get().isLoaded("sewingkit"))
         {
@@ -151,6 +158,10 @@ public class ToolBelt
     {
         DataGen.gatherData(event);
     }
+    public void gatherRegistryData(GatherDataRegistryEntriesEvent event)
+    {
+        DataGen.gatherRegistryData(event);
+    }
 
     public void modConfigLoad(ModConfigEvent.Loading event)
     {
@@ -166,10 +177,10 @@ public class ToolBelt
     {
         if (config.getSpec() == ConfigData.CLIENT_SPEC)
             ConfigData.refreshClient();
-        else if (config.getSpec() == ConfigData.COMMON_SPEC)
-            ConfigData.refreshCommon();
-        else if (config.getSpec() == ConfigData.SERVER_SPEC)
-            ConfigData.refreshServer();
+        else if (config.getSpec() == ConfigData.LOCAL_SPEC)
+            ConfigData.refreshLocal();
+        else if (config.getSpec() == ConfigData.SYNCED_SPEC)
+            ConfigData.refreshSynced();
     }
 
     private void registerPackets(RegisterPayloadHandlersEvent event)
@@ -253,10 +264,15 @@ public class ToolBelt
         {
             DataGenerator gen = event.getGenerator();
 
-            gen.addProvider(true, new Recipes(gen.getPackOutput(), event.getLookupProvider()));
             gen.addProvider(true, new ModelsAndClientItems(gen.getPackOutput()));
-            gen.addProvider(true, new ItemTagGen(gen.getPackOutput(), event.getLookupProvider()));
-            //gen.addProvider(true, new MyCuriosDataProvider(gen, event.getLookupProvider()));
+            gen.addProvider(true, new ItemTagGen(gen.getPackOutput(), event.getReloadableLookupProvider()));
+            gen.addProvider(true, new MyCuriosDataProvider(gen, event.getReloadableLookupProvider()));
+        }
+
+        public static void gatherRegistryData(GatherDataRegistryEntriesEvent event)
+        {
+            var gatherer = event.gatherFor(MODID);
+            gatherer.recipe(Recipes::new);
         }
 
         private static class ModelsAndClientItems extends ModelProvider
@@ -288,130 +304,124 @@ public class ToolBelt
         {
             public ItemTagGen(PackOutput packOutput, CompletableFuture<HolderLookup.Provider> lookupProvider)
             {
-                super(packOutput, Registries.ITEM, lookupProvider, SewingKitMod.MODID);
+                super(packOutput, Registries.ITEM, lookupProvider, MODID);
             }
 
             @Override
             protected void addTags(HolderLookup.Provider lookup)
             {
-                //tag(CuriosTags.BELT).add(BELT.getKey());
+                tag(CuriosTags.BELT).add(BELT.key());
             }
         }
 
-        private static class Recipes extends RecipeProvider.Runner
+        private static class Recipes extends RecipeProvider
         {
-            public Recipes(PackOutput output, CompletableFuture<HolderLookup.Provider> lookupProvider)
+            public Recipes(BootstrapContext<Recipe<?>> output, BootstrapContext<Advancement> advancementOutput)
             {
-                super(output, lookupProvider);
+                super(output, advancementOutput);
             }
 
             @Override
-            protected RecipeProvider createRecipeProvider(HolderLookup.Provider lookup, RecipeOutput output)
+            protected void buildRecipes()
             {
-                return new VanillaRecipeProvider(lookup, output)
+                shaped(RecipeCategory.TOOLS, ToolBelt.BELT.get())
+                        .pattern("sls")
+                        .pattern("l l")
+                        .pattern("lil")
+                        .define('s', Ingredient.of(Items.STRING))
+                        .define('l', Ingredient.of(Items.LEATHER))
+                        .define('i', Ingredient.of(Items.IRON_INGOT))
+                        .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
+                        .save(output.withConditions(
+                                new Conditions.EnableNormalCrafting()
+                        ));
+
+                SewingRecipeBuilder.begin(items, RecipeCategory.TOOLS, ToolBelt.BELT.get())
+                        .withTool(SewingKitMod.WOOD_OR_HIGHER_NEEDLE)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP), 2)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET), 3)
+                        .addMaterial(Ingredient.of(Items.IRON_INGOT), 1)
+                        .addMaterial(Ingredient.of(Items.STRING), 2)
+                        .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
+                        .save(output.withConditions(
+                                new ModLoadedCondition("sewingkit"),
+                                new Conditions.EnableSewingCrafting()
+                        ), sewingRecipeId(BELT));
+
+                shaped(RecipeCategory.TOOLS, ToolBelt.POUCH.get())
+                        .pattern("sgs")
+                        .pattern("l l")
+                        .pattern("sls")
+                        .define('s', Ingredient.of(Items.STRING))
+                        .define('l', Ingredient.of(Items.LEATHER))
+                        .define('g', Ingredient.of(Items.GOLD_INGOT))
+                        .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
+                        .save(output.withConditions(
+                                new Conditions.EnableNormalCrafting()
+                        ));
+
+                SewingRecipeBuilder.begin(items, RecipeCategory.TOOLS, ToolBelt.POUCH.get())
+                        .withTool(SewingKitMod.WOOD_OR_HIGHER_NEEDLE)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP.get()), 2)
+                        .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET.get()), 3)
+                        .addMaterial(Ingredient.of(Items.GOLD_INGOT))
+                        .addMaterial(Ingredient.of(Items.STRING))
+                        .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
+                        .save(output.withConditions(
+                                new ModLoadedCondition("sewingkit"),
+                                new Conditions.EnableSewingCrafting()
+                        ), sewingRecipeId(POUCH));
+
+                List<TagKey<Item>> needleTiers = List.of(
+                        SewingKitMod.WOOD_OR_HIGHER_NEEDLE,
+                        SewingKitMod.BONE_OR_HIGHER_NEEDLE,
+                        SewingKitMod.IRON_OR_HIGHER_NEEDLE,
+                        SewingKitMod.IRON_OR_HIGHER_NEEDLE,
+                        SewingKitMod.DIAMOND_OR_HIGHER_NEEDLE,
+                        SewingKitMod.DIAMOND_OR_HIGHER_NEEDLE,
+                        SewingKitMod.NETHERITE_OR_HIGHER_NEEDLE
+                );
+                for (int i = 2; i < 9; i++)
                 {
+                    var beltId = ToolBelt.BELT.getId();
+                    SewingUpgradeRecipe.builder(items, ToolBeltItem.template(i + 1))
+                            .withTool(needleTiers.get(i - 2))
+                            .addMaterial(BeltIngredient.withLevel(i).toVanilla())
+                            .addMaterial(Ingredient.of(POUCH.get()))
+                            .addMaterial(Ingredient.of(Items.STRING))
+                            .setGroup("toolbelt_belt_upgrade")
+                            .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
+                            .save(output.withConditions(
+                                    new ModLoadedCondition("sewingkit"),
+                                    new Conditions.EnableSewingCrafting()
+                            ), Identifier.fromNamespaceAndPath(beltId.getNamespace(), beltId.getPath() + "_upgrade_" + (i - 1) + "_via_sewing"));
+                }
 
-                    @Override
-                    protected void buildRecipes()
-                    {
-                        var items = lookup.lookupOrThrow(Registries.ITEM);
-
-                        shaped(RecipeCategory.TOOLS, ToolBelt.BELT.get())
-                                .pattern("sls")
-                                .pattern("l l")
-                                .pattern("lil")
-                                .define('s', Ingredient.of(Items.STRING))
-                                .define('l', Ingredient.of(Items.LEATHER))
-                                .define('i', Ingredient.of(Items.IRON_INGOT))
-                                .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
-                                .save(output.withConditions(
-                                        new Conditions.EnableNormalCrafting()
-                                ));
-
-                        SewingRecipeBuilder.begin(items, RecipeCategory.TOOLS, ToolBelt.BELT.get())
-                                .withTool(SewingKitMod.WOOD_OR_HIGHER_NEEDLE)
-                                .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP), 2)
-                                .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET), 3)
-                                .addMaterial(Ingredient.of(Items.IRON_INGOT), 1)
-                                .addMaterial(Ingredient.of(Items.STRING), 2)
-                                .addCriterion("has_leather", has(Tags.Items.LEATHERS))
-                                .save(output.withConditions(
-                                        new ModLoadedCondition("sewingkit"),
-                                        new Conditions.EnableSewingCrafting()
-                                ), sewingRecipeId(BELT));
-
-                        shaped(RecipeCategory.TOOLS, ToolBelt.POUCH.get())
-                                .pattern("sgs")
-                                .pattern("l l")
-                                .pattern("sls")
-                                .define('s', Ingredient.of(Items.STRING))
-                                .define('l', Ingredient.of(Items.LEATHER))
-                                .define('g', Ingredient.of(Items.GOLD_INGOT))
-                                .unlockedBy("has_leather", has(Tags.Items.LEATHERS))
-                                .save(output.withConditions(
-                                        new Conditions.EnableNormalCrafting()
-                                ));
-
-                        SewingRecipeBuilder.begin(items, RecipeCategory.TOOLS, ToolBelt.POUCH.get())
-                                .withTool(SewingKitMod.WOOD_OR_HIGHER_NEEDLE)
-                                .addMaterial(Ingredient.of(SewingKitMod.LEATHER_STRIP.get()), 2)
-                                .addMaterial(Ingredient.of(SewingKitMod.LEATHER_SHEET.get()), 3)
-                                .addMaterial(Ingredient.of(Items.GOLD_INGOT))
-                                .addMaterial(Ingredient.of(Items.STRING))
-                                .addCriterion("has_leather", has(Tags.Items.LEATHERS))
-                                .save(output.withConditions(
-                                        new ModLoadedCondition("sewingkit"),
-                                        new Conditions.EnableSewingCrafting()
-                                ), sewingRecipeId(POUCH));
-
-                        List<TagKey<Item>> needleTiers = List.of(
-                                SewingKitMod.WOOD_OR_HIGHER_NEEDLE,
-                                SewingKitMod.BONE_OR_HIGHER_NEEDLE,
-                                SewingKitMod.IRON_OR_HIGHER_NEEDLE,
-                                SewingKitMod.IRON_OR_HIGHER_NEEDLE,
-                                SewingKitMod.DIAMOND_OR_HIGHER_NEEDLE,
-                                SewingKitMod.DIAMOND_OR_HIGHER_NEEDLE,
-                                SewingKitMod.NETHERITE_OR_HIGHER_NEEDLE
-                        );
-                        for (int i = 2; i < 9; i++)
-                        {
-                            var beltId = ToolBelt.BELT.getId();
-                            SewingUpgradeRecipe.builder(items, ToolBeltItem.template(i + 1))
-                                    .withTool(needleTiers.get(i - 2))
-                                    .addMaterial(BeltIngredient.withLevel(i).toVanilla())
-                                    .addMaterial(Ingredient.of(POUCH.get()))
-                                    .addMaterial(Ingredient.of(Items.STRING))
-                                    .setGroup("toolbelt_belt_upgrade")
-                                    .addCriterion("has_leather", has(Tags.Items.LEATHERS))
-                                    .save(output.withConditions(
-                                            new ModLoadedCondition("sewingkit"),
-                                            new Conditions.EnableSewingCrafting()
-                                    ), Identifier.fromNamespaceAndPath(beltId.getNamespace(), beltId.getPath() + "_upgrade_" + (i - 1) + "_via_sewing"));
-                        }
-
-                        this.dyedItem(BELT.get(), "dyed_armor");
-                    }
-
-                    private Identifier sewingRecipeId(DeferredHolder<?, ?> item)
-                    {
-                        return sewingRecipeId(item.getId());
-                    }
-
-                    private Identifier sewingRecipeId(Identifier item)
-                    {
-                        return Identifier.fromNamespaceAndPath(item.getNamespace(), item.getPath() + "_via_sewing");
-                    }
-                };
+                dyedItem(BELT.get(), "dyed_armor");
             }
 
-            @Override
-            public String getName()
+            protected void dyedItem(Item target, String group) {
+                CustomCraftingRecipeBuilder.customCrafting(
+                                RecipeCategory.MISC,
+                                (commonInfo, bookInfo) -> new DyeRecipe(commonInfo, bookInfo, Ingredient.of(target), this.tag(ItemTags.DYES), new ItemStackTemplate(target))
+                        )
+                        .unlockedBy(getHasName(target), this.has(target))
+                        .group(group)
+                        .save(this.output, ResourceKey.create(Registries.RECIPE, location(getItemName(target) + "_dyed")));
+            }
+
+            private Identifier sewingRecipeId(DeferredHolder<?, ?> item)
             {
-                return "Recipes";
+                return sewingRecipeId(item.getId());
+            }
+
+            private Identifier sewingRecipeId(Identifier item)
+            {
+                return Identifier.fromNamespaceAndPath(item.getNamespace(), item.getPath() + "_via_sewing");
             }
         }
 
-        /*private static class MyCuriosDataProvider extends CuriosDataProvider
+        private static class MyCuriosDataProvider extends CuriosDataProvider
         {
             public MyCuriosDataProvider(DataGenerator gen, CompletableFuture<HolderLookup.Provider> lookupProvider)
             {
@@ -425,6 +435,6 @@ public class ToolBelt
                         .addPlayer().addSlots("belt");
                 this.createSlot("belt").size(1);
             }
-        }*/
+        }
     }
 }

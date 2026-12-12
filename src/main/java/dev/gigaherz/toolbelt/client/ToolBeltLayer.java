@@ -1,7 +1,6 @@
 package dev.gigaherz.toolbelt.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import dev.gigaherz.toolbelt.BeltFinder;
 import dev.gigaherz.toolbelt.ConfigData;
 import dev.gigaherz.toolbelt.ToolBelt;
@@ -16,29 +15,31 @@ import net.minecraft.client.model.geom.builders.MeshDefinition;
 import net.minecraft.client.model.geom.builders.PartDefinition;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.RenderLayerParent;
-import net.minecraft.client.renderer.entity.VillagerRenderer;
 import net.minecraft.client.renderer.entity.layers.RenderLayer;
-import net.minecraft.client.renderer.entity.state.*;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.item.ItemStackRenderState;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.util.context.ContextKey;
-import net.minecraft.world.entity.Avatar;
 import net.minecraft.world.entity.HumanoidArm;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemStackTemplate;
 import net.neoforged.fml.loading.FMLEnvironment;
+import org.joml.Matrix4f;
 
 public class ToolBeltLayer<S extends HumanoidRenderState, M extends HumanoidModel<? super S>> extends RenderLayer<S, M>
 {
     private static final Identifier TEXTURE_BELT = ToolBelt.location("textures/entity/belt.png");
     private static final Identifier TEXTURE_BELT_DYED = ToolBelt.location("textures/entity/dyed_belt.png");
 
-    private static ItemDisplayContext LEFTSIDE = Enum.valueOf(ItemDisplayContext.class, "TOOLBELT_LEFTSIDE");
-    private static ItemDisplayContext RIGHTSIDE = Enum.valueOf(ItemDisplayContext.class, "TOOLBELT_RIGHTSIDE");
+    private static final ItemDisplayContext LEFTSIDE = Enum.valueOf(ItemDisplayContext.class, "TOOLBELT_LEFTSIDE");
+    private static final ItemDisplayContext RIGHTSIDE = Enum.valueOf(ItemDisplayContext.class, "TOOLBELT_RIGHTSIDE");
 
     public static class RenderState
     {
@@ -52,7 +53,7 @@ public class ToolBeltLayer<S extends HumanoidRenderState, M extends HumanoidMode
     public static final ContextKey<ToolBeltLayer.RenderState> KEY = new ContextKey<>(ToolBelt.location("belt_layer_state"));
     public static void extractRenderState(LivingEntity owner, HumanoidRenderState avatarState)
     {
-        extractRenderState(owner, avatarState, avatarState.attackArm == HumanoidArm.RIGHT);
+        extractRenderState(owner, avatarState, avatarState.useItemHand.asArm(avatarState.mainArm) == HumanoidArm.RIGHT);
     }
     private static void extractRenderState(LivingEntity owner, EntityRenderState avatarState, boolean rightHanded)
     {
@@ -69,8 +70,8 @@ public class ToolBeltLayer<S extends HumanoidRenderState, M extends HumanoidMode
             if (cap != null)
             {
 
-                ItemStack firstItem = cap.getSlots() >= 1 ? cap.getStackInSlot(0) : ItemStack.EMPTY;
-                ItemStack secondItem = cap.getSlots() >= 2 ? cap.getStackInSlot(1) : ItemStack.EMPTY;
+                ItemStack firstItem = cap.getSlots() >= 1 ? cap.getTemplateInSlot(0).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
+                ItemStack secondItem = cap.getSlots() >= 2 ? cap.getTemplateInSlot(1).map(ItemStackTemplate::create).orElse(ItemStack.EMPTY) : ItemStack.EMPTY;
                 ItemStack leftItem = rightHanded ? firstItem : secondItem;
                 ItemStack rightItem = rightHanded ? secondItem : firstItem;
 
@@ -172,7 +173,7 @@ public class ToolBeltLayer<S extends HumanoidRenderState, M extends HumanoidMode
             poseStack.translate(-4.35f / 16.0F, 0.7f, -0.1f);
         else
             poseStack.translate(4.35f / 16.0F, 0.7f, -0.1f);
-        poseStack.mulPose(Axis.XP.rotationDegrees(40));
+        poseStack.mulPose(new Matrix4f().rotateX(Mth.DEG_TO_RAD * 40));
         float scale = ConfigData.beltItemScale;
         poseStack.scale(scale, scale, scale);
         renderState.submit(poseStack, collector, lightmapCoords, OverlayTexture.NO_OVERLAY, outlineColor);

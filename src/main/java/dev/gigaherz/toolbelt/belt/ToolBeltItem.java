@@ -4,15 +4,20 @@ import dev.gigaherz.toolbelt.ToolBelt;
 import dev.gigaherz.toolbelt.common.Screens;
 import dev.gigaherz.toolbelt.slot.BeltAttachment;
 import dev.gigaherz.toolbelt.slot.IBeltSlotItem;
+import it.unimi.dsi.fastutil.ints.Int2BooleanArrayMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectArrayMap;
+import it.unimi.dsi.fastutil.ints.Int2ObjectMaps;
 import net.minecraft.core.component.DataComponentPatch;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.commands.item.ItemAccessor;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
@@ -33,6 +38,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 public class ToolBeltItem extends Item implements IBeltSlotItem
@@ -112,11 +118,11 @@ public class ToolBeltItem extends Item implements IBeltSlotItem
             var oldInv = stack.get(DataComponents.CONTAINER);
             if (oldInv != null)
             {
-                List<ItemStack> newItems = new ArrayList<>();
+                List<Optional<ItemStackTemplate>> newItems = new ArrayList<>();
                 int fill = Math.min(oldInv.getSlots(), Math.min(oldSize, newSize));
                 for (int i = 0; i < fill; i++)
-                    newItems.add(oldInv.getStackInSlot(i));
-                var newInv = ItemContainerContents.fromItems(newItems);
+                    newItems.add(oldInv.getTemplateInSlot(i));
+                var newInv = new ItemContainerContents(newItems);
                 stack.set(DataComponents.CONTAINER, newInv);
             }
             stack.set(ToolBelt.BELT_SIZE, newSize);
@@ -208,15 +214,55 @@ public class ToolBeltItem extends Item implements IBeltSlotItem
         var inventory = source.get(DataComponents.CONTAINER);
         if (inventory == null) return;
 
+        Int2ObjectArrayMap<ItemStack> modifiedStacks = new Int2ObjectArrayMap<>();
+
         for (int i = 0; i < inventory.getSlots(); i++)
         {
-            ItemStack stack = inventory.getStackInSlot(i);
-            if (stack.isEmpty())
-                return;
-            var extItem = stack.getCapability(IItemInBelt.CAPABILITY);
-            if (extItem != null) {
-                extItem.onWornTick(stack, source);
+            var slotNumber = i;
+            var optionalTemplate = inventory.getTemplateInSlot(i);
+            optionalTemplate.ifPresent(template -> {
+                final var stack = template.create();
+                var extItem = stack.getCapability(IItemInBelt.CAPABILITY);
+                if (extItem != null) {
+                    var accessor = new SlotAccess() {
+                        @Override
+                        public ItemStack get()
+                        {
+                            return modifiedStacks.getOrDefault(slotNumber, stack);
+                        }
+
+                        @Override
+                        public boolean set(ItemStack itemStack)
+                        {
+                            modifiedStacks.put(slotNumber, itemStack);
+                            return false;
+                        }
+                    };
+                    extItem.onWornTick(accessor);
+                }
+            });
+        }
+
+        if (!modifiedStacks.isEmpty())
+        {
+            List<Optional<ItemStackTemplate>> newItems = new ArrayList<>();
+            for (int i = 0; i < inventory.getSlots(); i++)
+            {
+                if (modifiedStacks.containsKey(i))
+                {
+                    var newStack = modifiedStacks.get(i);
+                    if (newStack.isEmpty())
+                        newItems.add(Optional.empty());
+                    else
+                        newItems.add(Optional.of(ItemStackTemplate.fromNonEmptyStack(newStack)));
+                }
+                else
+                {
+                    newItems.add(inventory.getTemplateInSlot(i));
+                }
             }
+            var newInv = new ItemContainerContents(newItems);
+            source.set(DataComponents.CONTAINER, newInv);
         }
     }
 }

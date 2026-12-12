@@ -138,17 +138,17 @@ public class RadialMenuScreen extends Screen
         ItemStack inHand = minecraft.player.getMainHandItem();
         if (!ConfigData.isItemStackAllowed(inHand))
         {
-            stackEquipped = null;
+            stackEquipped = ItemStack.EMPTY;
         }
         else
         {
             ItemStack stack = getter.getBelt();
             if (stack.isEmpty())
             {
-                stackEquipped = null;
+                stackEquipped = ItemStack.EMPTY;
             }
             // Reference comparison intended
-            else if (stackEquipped != stack)
+            else if (stackEquipped != stack && !ItemStack.isSameItemSameComponents(stackEquipped, stack))
             {
                 stackEquipped = stack;
                 inventorySize = ToolBeltItem.getBeltSize(stackEquipped);
@@ -156,7 +156,7 @@ public class RadialMenuScreen extends Screen
             }
         }
 
-        if (stackEquipped == null)
+        if (stackEquipped.isEmpty())
         {
             menu.close();
         }
@@ -184,6 +184,7 @@ public class RadialMenuScreen extends Screen
     {
         menu.clickItem();
     }
+
 
     @Override
     public void extractRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTicks)

@@ -18,7 +18,7 @@
     },
     "has_the_recipe": {
       "conditions": {
-        "recipe": "toolbelt:pouch"
+        "recipes": "toolbelt:pouch"
       },
       "trigger": "minecraft:recipe_unlocked"
     }

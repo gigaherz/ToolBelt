@@ -1,8 +1,10 @@
 package dev.gigaherz.toolbelt.belt;
 
 import dev.gigaherz.toolbelt.ToolBelt;
+import net.minecraft.world.entity.SlotAccess;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.capabilities.ItemCapability;
+import net.neoforged.neoforge.transfer.access.ItemAccess;
 
 import javax.annotation.Nonnull;
 
@@ -17,10 +19,9 @@ public interface IItemInBelt
     /**
      * Runs once per tick for as long as the item remains equipped in the given slot.
      *
-     * @param stack The ItemStack in the slot.
-     * @param container  The belt item being referenced.
+     * @param slotAccess An accessor that allows retrieving the item and notifying of updates.
      */
-    default void onWornTick(@Nonnull ItemStack stack, @Nonnull ItemStack container)
+    default void onWornTick(SlotAccess slotAccess)
     {
     }
 }

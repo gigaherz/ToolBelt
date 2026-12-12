@@ -1,10 +1,10 @@
 package dev.gigaherz.toolbelt.slot;
 
-import com.mojang.datafixers.util.Pair;
 import dev.gigaherz.toolbelt.ToolBelt;
 import dev.gigaherz.toolbelt.network.ContainerSlotsHack;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
@@ -14,7 +14,6 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.CraftingRecipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.neoforged.neoforge.client.network.ClientPacketDistributor;
-import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.List;
 
@@ -209,7 +208,7 @@ public class BeltSlotMenu extends AbstractCraftingMenu
             slot.onTake(player, slotContents);
             if (index == 0)
             {
-                player.drop(slotContents, false);
+                player.drop(slotContents, false, Prediction.PREDICTED);
             }
         }
 

@@ -1,12 +1,9 @@
 package dev.gigaherz.toolbelt.slot;
 
 import dev.gigaherz.toolbelt.ToolBelt;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.EnchantmentEffectComponents;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
-import net.minecraft.world.item.enchantment.Enchantments;
 import net.neoforged.neoforge.capabilities.ItemCapability;
 
 import javax.annotation.Nonnull;
